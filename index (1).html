@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Media Vault</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0a0a0f; color: #e8e8f0; min-height: 100vh; padding-bottom: 60px; }
+
+  .vault-header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.1); flex-wrap: wrap; gap: 12px; }
+  .vault-logo { display: flex; align-items: center; gap: 10px; }
+  .vault-logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, #e94560, #0f3460); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .vault-logo h1 { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: 0.5px; }
+  .vault-logo span { font-size: 11px; color: rgba(255,255,255,0.5); display: block; }
+
+  .auth-btn { background: #4285f4; color: white; border: none; padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background 0.2s; white-space: nowrap; }
+  .auth-btn:hover { background: #3574e2; }
+  .auth-btn.connected { background: #1a7a4a; }
+
+  .storage-bar-wrap { background: #12121f; padding: 12px 24px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; gap: 12px; }
+  .storage-label { font-size: 12px; color: rgba(255,255,255,0.5); white-space: nowrap; }
+  .storage-bar { flex: 1; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+  .storage-fill { height: 100%; background: linear-gradient(90deg, #4285f4, #e94560); border-radius: 3px; transition: width 0.5s; }
+  .storage-pct { font-size: 12px; color: rgba(255,255,255,0.6); white-space: nowrap; }
+
+  .toolbar { padding: 16px 24px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .upload-btn { background: linear-gradient(135deg, #e94560, #c23152); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .upload-btn:hover { opacity: 0.9; }
+  .filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: rgba(255,255,255,0.6); padding: 7px 14px; border-radius: 20px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+  .tab.active { background: #4285f4; border-color: #4285f4; color: white; }
+  .search-box { flex: 1; min-width: 140px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #e8e8f0; padding: 9px 14px; border-radius: 8px; font-size: 13px; outline: none; }
+  .search-box:focus { border-color: rgba(66,133,244,0.5); }
+  .search-box::placeholder { color: rgba(255,255,255,0.3); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; padding: 0 24px 24px; }
+  .media-card { background: #1a1a2e; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; overflow: hidden; cursor: pointer; transition: transform 0.2s, border-color 0.2s; position: relative; }
+  .media-card:hover { transform: translateY(-3px); border-color: rgba(255,255,255,0.2); }
+  .media-thumb { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #0f0f1a; }
+  .media-thumb-placeholder { width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 40px; background: #0f0f1a; }
+  .media-info { padding: 10px; }
+  .media-name { font-size: 12px; color: rgba(255,255,255,0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .media-size { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 3px; }
+  .media-type-badge { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.65); color: white; font-size: 10px; padding: 2px 8px; border-radius: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; }
+  .delete-btn { position: absolute; top: 8px; left: 8px; background: rgba(233,69,96,0.85); border: none; color: white; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; cursor: pointer; display: none; align-items: center; justify-content: center; line-height: 1; }
+  .media-card:hover .delete-btn { display: flex; }
+
+  .empty-state { grid-column: 1/-1; text-align: center; padding: 80px 20px; }
+  .empty-state .big-icon { font-size: 72px; margin-bottom: 16px; opacity: 0.3; }
+  .empty-state p { color: rgba(255,255,255,0.4); font-size: 15px; }
+
+  .status-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #12121f; border-top: 1px solid rgba(255,255,255,0.06); padding: 10px 24px; font-size: 12px; color: rgba(255,255,255,0.4); display: flex; justify-content: space-between; z-index: 50; }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { border-radius: 16px; overflow: hidden; max-width: 92vw; max-height: 92vh; position: relative; }
+  .modal img, .modal video { max-width: 88vw; max-height: 88vh; display: block; border-radius: 10px; }
+  .modal-close { position: fixed; top: 18px; right: 18px; background: rgba(30,30,50,0.9); border: 1px solid rgba(255,255,255,0.15); color: white; width: 38px; height: 38px; border-radius: 50%; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 201; }
+
+  .auth-notice { background: rgba(66,133,244,0.1); border: 1px solid rgba(66,133,244,0.25); border-radius: 10px; padding: 14px 20px; margin: 16px 24px; font-size: 13px; color: rgba(255,255,255,0.7); display: flex; align-items: center; gap: 10px; line-height: 1.5; }
+
+  .upload-progress { background: rgba(66,133,244,0.1); border: 1px solid rgba(66,133,244,0.25); border-radius: 10px; padding: 12px 20px; margin: 0 24px 12px; font-size: 13px; color: rgba(255,255,255,0.8); display: none; }
+
+  #fileInput { display: none; }
+
+  @media (max-width: 500px) {
+    .vault-header { padding: 14px 16px; }
+    .toolbar { padding: 12px 16px; }
+    .grid { padding: 0 16px 24px; gap: 10px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+    .auth-notice { margin: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="vault-header">
+  <div class="vault-logo">
+    <div class="vault-logo-icon">🔐</div>
+    <div>
+      <h1>My Media Vault</h1>
+      <span>Private · Secure · Yours</span>
+    </div>
+  </div>
+  <button class="auth-btn" id="authBtn" onclick="handleAuth()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/>
+      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+    </svg>
+    Connect Google Drive
+  </button>
+</div>
+
+<div class="storage-bar-wrap">
+  <span class="storage-label">Storage used:</span>
+  <div class="storage-bar"><div class="storage-fill" id="storageFill" style="width:0%"></div></div>
+  <span class="storage-pct" id="storagePct">— / 15 GB</span>
+</div>
+
+<div id="authNotice" class="auth-notice">
+  🔗 Connect your Google Drive above to start saving files. Your files are stored in <strong>your own Google Drive</strong> — private and secure.
+</div>
+
+<div class="toolbar">
+  <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+    ＋ Upload Files
+  </button>
+  <input type="text" class="search-box" placeholder="🔍 Search files..." id="searchBox" oninput="renderGrid()">
+  <div class="filter-tabs">
+    <div class="tab active" onclick="setFilter('all',this)">All</div>
+    <div class="tab" onclick="setFilter('image',this)">📷 Photos</div>
+    <div class="tab" onclick="setFilter('video',this)">🎬 Videos</div>
+    <div class="tab" onclick="setFilter('other',this)">📄 Other</div>
+  </div>
+</div>
+
+<div class="upload-progress" id="uploadProgress">⏳ Uploading files, please wait...</div>
+
+<input type="file" id="fileInput" multiple accept="*/*" onchange="handleUpload(event)">
+
+<div class="grid" id="mediaGrid">
+  <div class="empty-state">
+    <div class="big-icon">🗂️</div>
+    <p>Connect Google Drive to see your files</p>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOverlay(event)">
+  <button class="modal-close" onclick="document.getElementById('modalOverlay').classList.remove('open')">✕</button>
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<div class="status-bar">
+  <span id="statusLeft">No files yet</span>
+  <span id="statusRight">My Media Vault 🔐</span>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+const CLIENT_ID = '562993241256-v6jisaiqbb06q45mnvg264g3c5ihtmec.apps.googleusercontent.com';
+const SCOPES = 'https://www.googleapis.com/auth/drive.file';
+const FOLDER_NAME = 'MyMediaVault';
+
+let accessToken = null;
+let folderId = null;
+let files = [];
+let currentFilter = 'all';
+let tokenClient = null;
+
+function waitForGoogle(cb) {
+  if (window.google && window.google.accounts) { cb(); return; }
+  setTimeout(() => waitForGoogle(cb), 200);
+}
+
+function handleAuth() {
+  waitForGoogle(() => {
+    if (!tokenClient) {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: async (resp) => {
+          if (resp.error) { alert('Sign-in failed: ' + resp.error); return; }
+          accessToken = resp.access_token;
+          const btn = document.getElementById('authBtn');
+          btn.innerHTML = '✓ Connected to Drive';
+          btn.classList.add('connected');
+          btn.onclick = null;
+          document.getElementById('authNotice').style.display = 'none';
+          await ensureFolder();
+          await loadFiles();
+          updateStorageBar();
+        }
+      });
+    }
+    tokenClient.requestAccessToken({ prompt: 'consent' });
+  });
+}
+
+async function ensureFolder() {
+  const r = await gFetch(`https://www.googleapis.com/drive/v3/files?q=name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false&fields=files(id,name)`);
+  const data = await r.json();
+  if (data.files && data.files.length > 0) {
+    folderId = data.files[0].id;
+  } else {
+    const cr = await gFetch('https://www.googleapis.com/drive/v3/files', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' })
+    });
+    const cd = await cr.json();
+    folderId = cd.id;
+  }
+}
+
+async function loadFiles() {
+  document.getElementById('mediaGrid').innerHTML = '<div class="empty-state"><div class="big-icon">⏳</div><p>Loading your files...</p></div>';
+  try {
+    const r = await gFetch(`https://www.googleapis.com/drive/v3/files?q='${folderId}' in parents and trashed=false&fields=files(id,name,mimeType,size,thumbnailLink,webContentLink,createdTime)&orderBy=createdTime desc&pageSize=200`);
+    const data = await r.json();
+    files = data.files || [];
+    renderGrid();
+    document.getElementById('statusLeft').textContent = files.length + ' file' + (files.length !== 1 ? 's' : '') + ' in vault';
+  } catch(e) {
+    document.getElementById('mediaGrid').innerHTML = '<div class="empty-state"><div class="big-icon">⚠️</div><p>Error loading files. Try refreshing.</p></div>';
+  }
+}
+
+function renderGrid() {
+  const query = document.getElementById('searchBox').value.toLowerCase();
+  let filtered = files.filter(f => {
+    if (query && !f.name.toLowerCase().includes(query)) return false;
+    if (currentFilter === 'image') return f.mimeType && f.mimeType.startsWith('image/');
+    if (currentFilter === 'video') return f.mimeType && f.mimeType.startsWith('video/');
+    if (currentFilter === 'other') return f.mimeType && !f.mimeType.startsWith('image/') && !f.mimeType.startsWith('video/');
+    return true;
+  });
+
+  const grid = document.getElementById('mediaGrid');
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty-state"><div class="big-icon">🗂️</div><p>${files.length === 0 ? 'No files yet — upload your first file!' : 'No files match your search.'}</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(f => {
+    const isImage = f.mimeType && f.mimeType.startsWith('image/');
+    const isVideo = f.mimeType && f.mimeType.startsWith('video/');
+    const thumb = (isImage && f.thumbnailLink)
+      ? `<img class="media-thumb" src="${f.thumbnailLink.replace('=s220','=s400')}" alt="${escapeHTML(f.name)}" loading="lazy">`
+      : `<div class="media-thumb-placeholder">${isVideo ? '🎬' : isImage ? '🖼️' : '📄'}</div>`;
+    const badge = isImage ? 'photo' : isVideo ? 'video' : 'file';
+    const size = f.size ? formatSize(parseInt(f.size)) : '';
+    return `<div class="media-card" onclick="openFile('${f.id}','${escapeAttr(f.name)}','${f.mimeType||''}','${f.thumbnailLink||''}')">
+      ${thumb}
+      <span class="media-type-badge">${badge}</span>
+      <button class="delete-btn" onclick="event.stopPropagation();deleteFile('${f.id}','${escapeAttr(f.name)}')" title="Delete">✕</button>
+      <div class="media-info">
+        <div class="media-name" title="${escapeHTML(f.name)}">${escapeHTML(f.name)}</div>
+        ${size ? `<div class="media-size">${size}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function escapeHTML(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escapeAttr(s) { return s.replace(/'/g,"&#39;").replace(/"/g,'&quot;'); }
+
+function openFile(id, name, mimeType, thumbLink) {
+  const modal = document.getElementById('modalContent');
+  const overlay = document.getElementById('modalOverlay');
+  if (mimeType.startsWith('image/')) {
+    const src = thumbLink ? thumbLink.replace('=s220','=s1200') : `https://drive.google.com/thumbnail?id=${id}&sz=w1200`;
+    modal.innerHTML = `<img src="${src}" alt="${name}">`;
+  } else if (mimeType.startsWith('video/')) {
+    modal.innerHTML = `<video controls autoplay style="max-width:88vw;max-height:88vh;border-radius:10px;" src="https://www.googleapis.com/drive/v3/files/${id}?alt=media&access_token=${accessToken}"></video>`;
+  } else {
+    modal.innerHTML = `<div style="padding:48px 40px;text-align:center;color:#e8e8f0;background:#1a1a2e;border-radius:16px;min-width:260px;">
+      <div style="font-size:72px;margin-bottom:16px;">📄</div>
+      <p style="margin-bottom:8px;font-weight:600;font-size:15px;">${name}</p>
+      <p style="color:rgba(255,255,255,0.4);font-size:12px;margin-bottom:24px;">${mimeType}</p>
+      <a href="https://drive.google.com/file/d/${id}/view" target="_blank" style="background:#4285f4;color:white;padding:11px 22px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600;">Open in Google Drive ↗</a>
+    </div>`;
+  }
+  overlay.classList.add('open');
+}
+
+function closeModalOverlay(e) {
+  if (e.target === document.getElementById('modalOverlay')) {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+async function handleUpload(event) {
+  if (!accessToken) { alert('Please connect Google Drive first!'); return; }
+  const uploadFiles = Array.from(event.target.files);
+  if (!uploadFiles.length) return;
+  const prog = document.getElementById('uploadProgress');
+  prog.style.display = 'block';
+  prog.textContent = `⏳ Uploading ${uploadFiles.length} file(s)... please wait`;
+  for (let i = 0; i < uploadFiles.length; i++) {
+    prog.textContent = `⏳ Uploading file ${i+1} of ${uploadFiles.length}: ${uploadFiles[i].name}`;
+    await uploadFile(uploadFiles[i]);
+  }
+  prog.style.display = 'none';
+  event.target.value = '';
+  await loadFiles();
+  updateStorageBar();
+}
+
+async function uploadFile(file) {
+  const meta = { name: file.name, parents: [folderId] };
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+  form.append('file', file);
+  await gFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+    method: 'POST', body: form
+  });
+}
+
+async function deleteFile(id, name) {
+  if (!confirm('Delete "' + name + '" from your vault?')) return;
+  await gFetch('https://www.googleapis.com/drive/v3/files/' + id, { method: 'DELETE' });
+  files = files.filter(f => f.id !== id);
+  renderGrid();
+  updateStorageBar();
+  document.getElementById('statusLeft').textContent = files.length + ' file' + (files.length !== 1 ? 's' : '') + ' in vault';
+}
+
+async function updateStorageBar() {
+  try {
+    const r = await gFetch('https://www.googleapis.com/drive/v3/about?fields=storageQuota');
+    const d = await r.json();
+    const used = parseInt(d.storageQuota.usage || 0);
+    const total = parseInt(d.storageQuota.limit || 16106127360);
+    const pct = Math.min(100, (used / total) * 100);
+    document.getElementById('storageFill').style.width = pct.toFixed(1) + '%';
+    document.getElementById('storagePct').textContent = formatSize(used) + ' / ' + formatSize(total);
+  } catch(e) {}
+}
+
+function gFetch(url, opts = {}) {
+  opts.headers = opts.headers || {};
+  opts.headers['Authorization'] = 'Bearer ' + accessToken;
+  return fetch(url, opts);
+}
+
+function formatSize(bytes) {
+  if (!bytes || isNaN(bytes)) return '0 B';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + ' MB';
+  return (bytes / 1073741824).toFixed(2) + ' GB';
+}
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderGrid();
+}
+</script>
+</body>
+</html>
